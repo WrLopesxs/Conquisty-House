@@ -1,0 +1,281 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard · Conquist House CRM</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://unpkg.com/aos@2.3.4/dist/aos.css" rel="stylesheet">
+
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="assets/dashboard.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <img src="assets/logo.svg" alt="Conquist House" />
+        <strong>Conquist House CRM</strong>
+        <span id="corretorBadge" class="badge corretor-nome" style="background:var(--accent-glass);color:var(--accent-dark);">Ativo</span>
+      </div>
+      <div class="topbar-right">
+        <span id="updatedAt" class="mono" style="font-size:0.75rem;color:var(--text-secondary);"></span>
+        <a class="btn btn-sm" href="index.html"><i class="ph ph-arrow-left"></i> Trocar Corretor</a>
+        <button id="btnExport" class="btn btn-sm btn-outline-accent" type="button"><i class="ph ph-file-pdf"></i> Exportar PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="pdfTarget" class="page">
+    <section id="stateBox" class="card section" data-aos="fade-up">
+      <div class="skeleton" style="height:20px;width:180px;"></div>
+      <div class="skeleton" style="height:14px;width:280px;margin-top:8px;"></div>
+    </section>
+
+    <section id="dashboardContent" hidden>
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="layout-grid" style="margin-top:16px;">
+        <section class="card section" data-aos="fade-up">
+          <h2>Funil de Vendas</h2>
+          <div class="chart-wrap"><canvas id="funnelChart"></canvas></div>
+        </section>
+        <section class="card section" data-aos="fade-up" data-aos-delay="80">
+          <h2>Métricas de Conversão</h2>
+          <div class="progress-list" id="conversionList"></div>
+        </section>
+      </div>
+
+      <div class="layout-grid">
+        <section class="card section" data-aos="fade-up">
+          <h2>Origem dos Leads</h2>
+          <div class="chart-wrap"><canvas id="origemChart"></canvas></div>
+        </section>
+        <section class="card section" data-aos="fade-up" data-aos-delay="80">
+          <h2>Leads por Mês</h2>
+          <div class="chart-wrap"><canvas id="mesChart"></canvas></div>
+        </section>
+      </div>
+
+      <section class="card section" data-aos="fade-up">
+        <h2>Status dos Contatos</h2>
+        <div class="chart-wrap"><canvas id="statusChart"></canvas></div>
+      </section>
+
+      <section class="card section" data-aos="fade-left">
+        <h2>Alertas Inteligentes</h2>
+        <div id="alertList" class="alert-list"></div>
+      </section>
+
+      <section class="card section" data-aos="fade-up">
+        <h2>Tabela de Leads</h2>
+        <div class="filters">
+          <input id="searchInput" class="input" placeholder="Buscar cliente ou imóvel" />
+          <select id="statusFilter" class="select"><option value="">Status</option></select>
+          <select id="origemFilter" class="select"><option value="">Origem</option></select>
+          <input id="minValor" class="input" type="number" min="0" placeholder="Valor mín." />
+          <input id="maxValor" class="input" type="number" min="0" placeholder="Valor máx." />
+        </div>
+
+        <div class="table-shell">
+          <table class="table table-hover align-middle">
+            <thead>
+              <tr>
+                <th data-sort="cliente">Cliente</th>
+                <th data-sort="imovel">Imóvel</th>
+                <th data-sort="dataLead">Data do Lead</th>
+                <th data-sort="origemLead">Origem</th>
+                <th>Status Atual</th>
+                <th data-sort="valorImovel">Valor do Imóvel</th>
+                <th data-sort="statusContato">Situação</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <div>
+            <label style="font-size:12px;color:var(--text-muted)">Itens</label>
+            <select id="perPage" class="select" style="width:80px;display:inline-block;">
+              <option value="20" selected>20</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </div>
+          <div class="topbar-right">
+            <button id="prevPage" class="btn btn-sm" type="button">Anterior</button>
+            <span id="pageInfo" class="mono"></span>
+            <button id="nextPage" class="btn btn-sm" type="button">Próxima</button>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script type="module">
+    import { fetchCorretorData, prepararDados, temContato, temVisita, temProposta, isSim, isNao } from "./js/api.js";
+    import { renderCharts } from "./js/charts.js";
+    import { buildAlerts, renderAlerts } from "./js/alerts.js";
+    import { createTableController } from "./js/table.js";
+    import { exportDashboardPDF } from "./js/export.js";
+
+    const params = new URLSearchParams(location.search);
+    const corretor = params.get("corretor") || "Corretor";
+    const authRaw = sessionStorage.getItem("conquist_auth");
+
+    const isAuthorized = () => {
+      if (!authRaw) return false;
+      try {
+        const auth = JSON.parse(authRaw);
+        if (!auth || !auth.corretor || !auth.expiresAt) return false;
+        if (Date.now() > Number(auth.expiresAt)) return false;
+        return auth.corretor.toString().toLowerCase() === corretor.toString().toLowerCase();
+      } catch (_) {
+        return false;
+      }
+    };
+
+    if (!isAuthorized()) {
+      window.location.href = "index.html?auth=required";
+    }
+
+    const fmtMoeda = (n) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+    const percColor = (v) => v < 20 ? "#2D6A4F" : v <= 40 ? "#9A7A2E" : "#9B2335";
+
+    const stateBox = document.getElementById("stateBox");
+    const content = document.getElementById("dashboardContent");
+    const badge = document.getElementById("corretorBadge");
+    const updatedAt = document.getElementById("updatedAt");
+    const kpiGrid = document.getElementById("kpiGrid");
+
+    const calcKpis = (dados) => {
+      const total = dados.length;
+      const contatos = dados.filter((l) => temContato(l)).length;
+      const visitas = dados.filter((l) => temVisita(l)).length;
+      const propostas = dados.filter((l) => temProposta(l)).length;
+      const vendas = dados.filter((l) => isSim(l.teveVenda));
+      const perdidos = dados.filter((l) => isNao(l.teveVenda)).length;
+      const ticket = vendas.length ? vendas.reduce((sum, l) => sum + l.valorImovel, 0) / vendas.length : 0;
+      const taxaPerda = total ? Number(((perdidos / total) * 100).toFixed(1)) : 0;
+      return {
+        total,
+        contatos,
+        visitas,
+        propostas,
+        vendas: vendas.length,
+        perdidos,
+        ticket,
+        taxaPerda
+      };
+    };
+
+    const drawKpis = (k) => {
+      kpiGrid.innerHTML = [
+        ["Total de Leads", k.total],
+        ["Contatos Realizados", k.contatos],
+        ["Visitas Realizadas", k.visitas],
+        ["Propostas Enviadas", k.propostas],
+        ["Vendas Fechadas", k.vendas],
+        ["Leads Perdidos", k.perdidos],
+        ["Ticket Médio", fmtMoeda(k.ticket)],
+        ["Taxa de Perda", `<span style=\"color:${percColor(k.taxaPerda)}\">${k.taxaPerda.toLocaleString("pt-BR")}%</span>`]
+      ].map(([label, val], i) => `
+        <article class="card kpi" data-aos="fade-up" data-aos-delay="${i * 45}">
+          <div class="kpi-label">${label}</div>
+          <div class="kpi-value mono">${val}</div>
+        </article>
+      `).join("");
+      AOS.refreshHard();
+    };
+
+    const drawConversions = (f) => {
+      const rate = (a, b) => b > 0 ? Math.round((a / b) * 100) : 0;
+      const rows = [
+        ["Lead -> Contato", rate(f.contato, f.total)],
+        ["Contato -> Visita", rate(f.visita, f.contato)],
+        ["Visita -> Proposta", rate(f.proposta, f.visita)],
+        ["Proposta -> Venda", rate(f.venda, f.proposta)]
+      ];
+      document.getElementById("conversionList").innerHTML = rows.map(([label, val]) => `
+        <div class="progress-row">
+          <div>
+            <div style="font-size:13px; font-family:var(--font-body);">${label}</div>
+            <div class="bar" aria-hidden="true"><span style="width:${val}%"></span></div>
+          </div>
+          <strong class="mono">${val}%</strong>
+        </div>
+      `).join("");
+    };
+
+    const showError = () => {
+      stateBox.innerHTML = '<div class="error">Não foi possível carregar os dados agora. <button id="retry" class="btn" type="button">Tentar novamente</button></div>';
+      document.getElementById("retry").addEventListener("click", () => location.reload());
+    };
+
+    async function init() {
+      badge.textContent = `${corretor} · Ativo`;
+      try {
+        const raw = await fetchCorretorData(corretor);
+        const payload = prepararDados(raw);
+        const dados = payload.dados || [];
+
+        if (!dados.length) {
+          stateBox.innerHTML = '<div class="empty">Nenhum lead encontrado para este corretor.</div>';
+          return;
+        }
+
+        updatedAt.textContent = `Atualizado: ${new Date(payload.atualizadoEm).toLocaleString("pt-BR")}`;
+
+        const kpis = calcKpis(dados);
+        drawKpis(kpis);
+        const funnel = renderCharts(dados);
+        drawConversions(funnel);
+        renderAlerts(document.getElementById("alertList"), buildAlerts(dados));
+
+        createTableController(dados, {
+          search: document.getElementById("searchInput"),
+          status: document.getElementById("statusFilter"),
+          origem: document.getElementById("origemFilter"),
+          minValor: document.getElementById("minValor"),
+          maxValor: document.getElementById("maxValor"),
+          tbody: document.getElementById("tableBody"),
+          pageInfo: document.getElementById("pageInfo"),
+          prev: document.getElementById("prevPage"),
+          next: document.getElementById("nextPage"),
+          perPage: document.getElementById("perPage"),
+          headings: [...document.querySelectorAll("thead th")]
+        });
+
+        stateBox.hidden = true;
+        content.hidden = false;
+
+        document.getElementById("btnExport").addEventListener("click", () => exportDashboardPDF({ corretor }));
+      } catch (err) {
+        console.error(err);
+        showError();
+      }
+    }
+
+    AOS.init({
+      duration: 400,
+      easing: "ease-out",
+      once: true,
+      offset: 20
+    });
+
+    init();
+  </script>
+</body>
+</html>

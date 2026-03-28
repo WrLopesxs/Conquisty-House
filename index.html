@@ -1,0 +1,147 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conquist House CRM</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://unpkg.com/aos@2.3.4/dist/aos.css" rel="stylesheet">
+
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+
+  <link rel="stylesheet" href="assets/style.css" />
+  <link rel="stylesheet" href="assets/dashboard.css" />
+</head>
+<body>
+  <main class="hero">
+    <section class="hero-shell container">
+      <div class="logo-wrap" data-aos="fade-down">
+        <img src="assets/logo.svg" alt="Conquist House" />
+        <h1>CONQUISTY HOUSE CRM</h1>
+      </div>
+      <p class="subtitle" data-aos="fade-up" data-aos-delay="80">Selecione o corretor para abrir o painel comercial.</p>
+      <div class="broker-grid" id="brokerGrid"></div>
+      <div id="authNotice" class="mt-3 text-danger small fw-semibold"></div>
+      <p class="system-footer mono">v1.1 · Uso interno Conquist House</p>
+    </section>
+  </main>
+
+  <div class="modal fade" id="passwordModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content" style="border:1px solid var(--border); border-radius: var(--radius-lg);">
+        <div class="modal-header" style="border-bottom:1px solid var(--border);">
+          <h5 class="modal-title">Acesso do Corretor</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2">Digite a senha de <strong id="selectedBrokerName"></strong>.</p>
+          <input id="brokerPasswordInput" type="password" class="form-control" placeholder="Senha de acesso" />
+          <div id="passwordError" class="text-danger small mt-2 d-none">Senha inválida. Tente novamente.</div>
+        </div>
+        <div class="modal-footer" style="border-top:1px solid var(--border);">
+          <button type="button" class="btn btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button id="confirmPasswordBtn" type="button" class="btn btn-sm btn-primary">Entrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    const brokers = [
+      { nome: "Renata", gid: "0" },
+      { nome: "Alisom", gid: "1008269842" },
+      { nome: "Gisele", gid: "1275092515" },
+      { nome: "Juliane", gid: "579721872" },
+      { nome: "Kener", gid: "1749185015" },
+      { nome: "Clovis", gid: "748444197" },
+      { nome: "Thaize", gid: "494514812" },
+      { nome: "Tiago", gid: "812270182" },
+      { nome: "Carla" }
+    ];
+
+    const brokerPasswords = {
+      renata: "YgsB320",
+      alisom: "Kp9Tq441",
+      gisele: "Mx7Rz913",
+      juliane: "Qv2Lm580",
+      kener: "Hb4Nx762",
+      clovis: "Tr8Wp135",
+      thaize: "Ns6Df904",
+      tiago: "Lc3Jy827",
+      carla: "Pm5Ka246"
+    };
+
+    const authNotice = document.getElementById("authNotice");
+    const search = new URLSearchParams(window.location.search);
+    if (search.get("auth") === "required") {
+      authNotice.textContent = "Faça login com a senha do corretor para acessar o dashboard.";
+    }
+
+    const grid = document.getElementById("brokerGrid");
+    let selectedBroker = null;
+    const modalEl = document.getElementById("passwordModal");
+    const modal = new bootstrap.Modal(modalEl);
+    const selectedBrokerName = document.getElementById("selectedBrokerName");
+    const passwordInput = document.getElementById("brokerPasswordInput");
+    const passwordError = document.getElementById("passwordError");
+    const confirmBtn = document.getElementById("confirmPasswordBtn");
+
+    grid.innerHTML = brokers.map((b, i) => `
+      <a class="broker-card js-broker-link" data-aos="fade-up" data-aos-delay="${80 + i * 40}" data-nome="${b.nome}" data-gid="${b.gid || ""}" href="dashboard.html?corretor=${encodeURIComponent(b.nome)}&gid=${b.gid}">
+        <div class="avatar">${b.nome.slice(0, 1).toUpperCase()}</div>
+        <strong class="d-block">${b.nome}</strong>
+      </a>
+    `).join("");
+
+    grid.querySelectorAll(".js-broker-link").forEach((link) => {
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        selectedBroker = {
+          nome: link.dataset.nome,
+          gid: link.dataset.gid || ""
+        };
+        selectedBrokerName.textContent = selectedBroker.nome;
+        passwordInput.value = "";
+        passwordError.classList.add("d-none");
+        modal.show();
+        setTimeout(() => passwordInput.focus(), 150);
+      });
+    });
+
+    const validateAccess = () => {
+      if (!selectedBroker) return;
+      const key = selectedBroker.nome.toLowerCase();
+      const expected = brokerPasswords[key];
+      const typed = passwordInput.value;
+      if (!expected || typed !== expected) {
+        passwordError.classList.remove("d-none");
+        return;
+      }
+      sessionStorage.setItem("conquist_auth", JSON.stringify({
+        corretor: selectedBroker.nome,
+        expiresAt: Date.now() + (1000 * 60 * 60 * 12)
+      }));
+      window.location.href = `dashboard.html?corretor=${encodeURIComponent(selectedBroker.nome)}&gid=${encodeURIComponent(selectedBroker.gid)}`;
+    };
+
+    confirmBtn.addEventListener("click", validateAccess);
+    passwordInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") validateAccess();
+    });
+
+    AOS.init({
+      duration: 400,
+      easing: "ease-out",
+      once: true,
+      offset: 20
+    });
+  </script>
+</body>
+</html>
